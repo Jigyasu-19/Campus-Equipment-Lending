@@ -77,6 +77,9 @@ class CampusEquipmentLendingApiIntegrationTests {
 		mockMvc.perform(get("/api/profiles/search").param("tag", "CAMERA"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$[?(@.id == " + id + ")]" ).isNotEmpty());
+		mockMvc.perform(get("/api/profiles/search").param("tag", "  Camera  "))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[?(@.id == " + id + ")]" ).isNotEmpty());
 		mockMvc.perform(post("/api/listings")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(listingJson("Camera", "Valid description", "camera", 0)))
@@ -93,6 +96,30 @@ class CampusEquipmentLendingApiIntegrationTests {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(listingJson("Camera", "x".repeat(1000), "camera", id)))
 				.andExpect(status().isCreated());
+	}
+
+	@Test
+	void validatesPathAndCollectionParameters() throws Exception {
+		String[] collectionPaths = {
+				"/api/profiles", "/api/profiles/search", "/api/listings", "/api/listings/search",
+				"/api/listings/by-owner/1"
+		};
+		for (String path : collectionPaths) {
+			for (String[] parameter : new String[][] {
+					{"page", "-1"}, {"page", "invalid"}, {"size", "0"}, {"size", "101"}
+			}) {
+				mockMvc.perform(get(path).param("tag", "camera").param(parameter[0], parameter[1]))
+						.andExpect(status().isBadRequest());
+			}
+		}
+		for (String path : new String[] {"/api/profiles/search", "/api/listings/search"}) {
+			mockMvc.perform(get(path)).andExpect(status().isBadRequest());
+			mockMvc.perform(get(path).param("tag", "   ")).andExpect(status().isBadRequest());
+			mockMvc.perform(get(path).param("tag", "x".repeat(41))).andExpect(status().isBadRequest());
+		}
+		for (String path : new String[] {"/api/profiles/0", "/api/listings/-1", "/api/listings/by-owner/0"}) {
+			mockMvc.perform(get(path)).andExpect(status().isBadRequest());
+		}
 	}
 
 	@Test

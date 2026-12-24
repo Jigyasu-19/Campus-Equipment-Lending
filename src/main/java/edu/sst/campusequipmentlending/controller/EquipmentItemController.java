@@ -6,9 +6,16 @@ import edu.sst.campusequipmentlending.dto.EquipmentItemReplaceRequest;
 import edu.sst.campusequipmentlending.dto.EquipmentItemResponse;
 import edu.sst.campusequipmentlending.service.EquipmentItemService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -30,40 +37,53 @@ public class EquipmentItemController {
 		this.itemService = itemService;
 	}
 
+	@InitBinder
+	void trimParameters(WebDataBinder binder) {
+		binder.registerCustomEditor(String.class, new TrimmedStringEditor());
+	}
+
 	@PostMapping
 	public ResponseEntity<EquipmentItemResponse> create(@Valid @RequestBody EquipmentItemCreateRequest request) {
 		return ResponseEntity.status(HttpStatus.CREATED).body(itemService.create(request));
 	}
 
 	@GetMapping
-	public ResponseEntity<List<EquipmentItemResponse>> findAll() {
+	public ResponseEntity<List<EquipmentItemResponse>> findAll(
+			@RequestParam(name = "page", defaultValue = "0") @Min(0) int page,
+			@RequestParam(name = "size", defaultValue = "10") @Min(1) @Max(100) int size) {
 		return ResponseEntity.ok(itemService.findAll());
 	}
 
 	@GetMapping("/{id}")
-	public ResponseEntity<EquipmentItemResponse> findById(@PathVariable Long id) {
+	public ResponseEntity<EquipmentItemResponse> findById(@PathVariable @Positive Long id) {
 		return ResponseEntity.ok(itemService.findById(id));
 	}
 
 	@PutMapping("/{id}")
 	public ResponseEntity<EquipmentItemResponse> replace(
-			@PathVariable Long id, @Valid @RequestBody EquipmentItemReplaceRequest request) {
+			@PathVariable @Positive Long id, @Valid @RequestBody EquipmentItemReplaceRequest request) {
 		return ResponseEntity.ok(itemService.replace(id, request));
 	}
 
 	@PatchMapping("/{id}")
 	public ResponseEntity<EquipmentItemResponse> patch(
-			@PathVariable Long id, @Valid @RequestBody EquipmentItemPatchRequest request) {
+			@PathVariable @Positive Long id, @Valid @RequestBody EquipmentItemPatchRequest request) {
 		return ResponseEntity.ok(itemService.patch(id, request));
 	}
 
 	@GetMapping("/search")
-	public ResponseEntity<List<EquipmentItemResponse>> searchByTag(@RequestParam String tag) {
+	public ResponseEntity<List<EquipmentItemResponse>> searchByTag(
+			@RequestParam @NotBlank @Size(max = 40) String tag,
+			@RequestParam(name = "page", defaultValue = "0") @Min(0) int page,
+			@RequestParam(name = "size", defaultValue = "10") @Min(1) @Max(100) int size) {
 		return ResponseEntity.ok(itemService.searchByTag(tag));
 	}
 
 	@GetMapping("/by-owner/{ownerId}")
-	public ResponseEntity<List<EquipmentItemResponse>> findByOwnerId(@PathVariable Long ownerId) {
+	public ResponseEntity<List<EquipmentItemResponse>> findByOwnerId(
+			@PathVariable @Positive Long ownerId,
+			@RequestParam(name = "page", defaultValue = "0") @Min(0) int page,
+			@RequestParam(name = "size", defaultValue = "10") @Min(1) @Max(100) int size) {
 		return ResponseEntity.ok(itemService.findByOwnerId(ownerId));
 	}
 }
