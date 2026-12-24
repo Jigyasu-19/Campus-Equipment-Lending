@@ -23,3 +23,5 @@ BEGIN
         UPDATE equipment_items SET tag = NULL WHERE tag IS NOT NULL;
     END IF;
 END $$@@
+CREATE UNIQUE INDEX IF NOT EXISTS ux_lending_desk_profiles_email_lower
+    ON lending_desk_profiles (lower(email))@@

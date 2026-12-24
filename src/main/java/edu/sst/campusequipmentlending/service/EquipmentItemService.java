@@ -7,8 +7,9 @@ import edu.sst.campusequipmentlending.dto.EquipmentItemReplaceRequest;
 import edu.sst.campusequipmentlending.dto.EquipmentItemResponse;
 import edu.sst.campusequipmentlending.entity.EquipmentItem;
 import edu.sst.campusequipmentlending.entity.LendingDeskProfile;
+import edu.sst.campusequipmentlending.exception.EquipmentItemNotFoundException;
 import edu.sst.campusequipmentlending.exception.InvalidRequestException;
-import edu.sst.campusequipmentlending.exception.ResourceNotFoundException;
+import edu.sst.campusequipmentlending.exception.LendingDeskProfileNotFoundException;
 import edu.sst.campusequipmentlending.repository.EquipmentItemRepository;
 import edu.sst.campusequipmentlending.repository.LendingDeskProfileRepository;
 import org.springframework.data.domain.Page;
@@ -101,19 +102,19 @@ public class EquipmentItemService {
 	}
 
 	private EquipmentItem getItem(Long id) {
-		if (id == null) {
-			throw new InvalidRequestException("listing id cannot be null");
+		if (id == null || id <= 0) {
+			throw new InvalidRequestException("listing id must be positive");
 		}
 		return itemRepository.findById(id)
-				.orElseThrow(() -> new ResourceNotFoundException("Equipment item not found: " + id));
+				.orElseThrow(() -> new EquipmentItemNotFoundException(id));
 	}
 
 	private LendingDeskProfile getProfile(Long id) {
-		if (id == null) {
-			throw new InvalidRequestException("ownerId cannot be null");
+		if (id == null || id <= 0) {
+			throw new InvalidRequestException("ownerId must be positive");
 		}
 		return profileRepository.findById(id)
-				.orElseThrow(() -> new ResourceNotFoundException("Lending desk profile not found: " + id));
+				.orElseThrow(() -> new LendingDeskProfileNotFoundException(id));
 	}
 
 	private void requireItemName(String name) {

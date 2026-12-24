@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,6 +19,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 
 import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -34,6 +37,23 @@ class CampusEquipmentLendingApiIntegrationTests {
 
 	@Autowired
 	private EntityManager entityManager;
+
+	@Autowired
+	private JdbcTemplate jdbcTemplate;
+
+	@Test
+	void databaseRejectsContactEmailsThatDifferOnlyByCase() throws Exception {
+		String suffix = UUID.randomUUID().toString().replace("-", "");
+		String email = "unique-" + suffix + "@example.test";
+		mockMvc.perform(post("/api/profiles").contentType(MediaType.APPLICATION_JSON)
+				.content(profileJson("Media Lab", email, "Camera equipment", "media")))
+				.andExpect(status().isCreated());
+		entityManager.flush();
+
+		assertThrows(DataIntegrityViolationException.class, () -> jdbcTemplate.update(
+				"insert into lending_desk_profiles (name, email, description) values (?, ?, ?)",
+				"Other desk", email.toUpperCase(Locale.ROOT), "Camera equipment"));
+	}
 
 	@Test
 	void validatesRequestFieldsBeforeChangingStoredData() throws Exception {
