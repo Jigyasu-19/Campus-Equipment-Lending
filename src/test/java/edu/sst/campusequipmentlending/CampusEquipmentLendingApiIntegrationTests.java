@@ -16,6 +16,7 @@ import java.util.regex.Pattern;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 
 import static org.hamcrest.Matchers.is;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -76,10 +77,10 @@ class CampusEquipmentLendingApiIntegrationTests {
 				.andExpect(jsonPath("$.tag[1]", is("Camera")));
 		mockMvc.perform(get("/api/profiles/search").param("tag", "CAMERA"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$[?(@.id == " + id + ")]" ).isNotEmpty());
+				.andExpect(jsonPath("$.content[?(@.id == " + id + ")]" ).isNotEmpty());
 		mockMvc.perform(get("/api/profiles/search").param("tag", "  Camera  "))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$[?(@.id == " + id + ")]" ).isNotEmpty());
+				.andExpect(jsonPath("$.content[?(@.id == " + id + ")]" ).isNotEmpty());
 		mockMvc.perform(post("/api/listings")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(listingJson("Camera", "Valid description", "camera", 0)))
@@ -123,6 +124,60 @@ class CampusEquipmentLendingApiIntegrationTests {
 	}
 
 	@Test
+	void pagesAllCollectionRoutesWithDistinctCountsAndStableOrdering() throws Exception {
+		String suffix = UUID.randomUUID().toString().replace("-", "");
+		String tag = "p-" + suffix;
+		long[] profiles = new long[3];
+		long[] items = new long[3];
+		for (int i = 0; i < 3; i++) {
+			String body = mockMvc.perform(post("/api/profiles").contentType(MediaType.APPLICATION_JSON)
+					.content(profileJson("Desk " + i, "desk-" + i + "-" + suffix + "@example.test", "Equipment desk", tag)))
+					.andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+			profiles[i] = idFrom(body);
+		}
+		for (int i = 0; i < 3; i++) {
+			String body = mockMvc.perform(post("/api/listings").contentType(MediaType.APPLICATION_JSON)
+					.content(listingJson("Camera " + i, "Camera equipment", tag, profiles[i == 2 ? 1 : 0])))
+					.andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+			items[i] = idFrom(body);
+		}
+		String duplicateTags = "{\"tag\":[\"" + tag + "\",\"" + tag.toUpperCase(Locale.ROOT) + "\"]}";
+		mockMvc.perform(patch("/api/profiles/{id}", profiles[0]).contentType(MediaType.APPLICATION_JSON)
+				.content(duplicateTags)).andExpect(status().isOk());
+		mockMvc.perform(patch("/api/listings/{id}", items[0]).contentType(MediaType.APPLICATION_JSON)
+				.content(duplicateTags)).andExpect(status().isOk());
+
+		for (String path : new String[] {"/api/profiles", "/api/listings"}) {
+			String first = mockMvc.perform(get(path).param("page", "0").param("size", "1"))
+					.andExpect(status().isOk()).andExpect(jsonPath("$.page", is(0)))
+					.andExpect(jsonPath("$.size", is(1))).andExpect(jsonPath("$.first", is(true)))
+					.andExpect(jsonPath("$.content[0].id").exists()).andReturn().getResponse().getContentAsString();
+			String second = mockMvc.perform(get(path).param("page", "1").param("size", "1"))
+					.andExpect(status().isOk()).andExpect(jsonPath("$.page", is(1)))
+					.andExpect(jsonPath("$.first", is(false))).andExpect(jsonPath("$.content[0].id").exists())
+					.andReturn().getResponse().getContentAsString();
+			assertTrue(idFrom(first) < idFrom(second));
+		}
+		for (String path : new String[] {"/api/profiles/search", "/api/listings/search"}) {
+			mockMvc.perform(get(path).param("tag", tag.toUpperCase(Locale.ROOT)).param("page", "1").param("size", "1"))
+					.andExpect(status().isOk()).andExpect(jsonPath("$.totalElements", is(3)))
+					.andExpect(jsonPath("$.totalPages", is(3))).andExpect(jsonPath("$.first", is(false)))
+					.andExpect(jsonPath("$.last", is(false))).andExpect(jsonPath("$.content.length()", is(1)));
+			mockMvc.perform(get(path).param("tag", tag).param("page", "2147483647").param("size", "100"))
+					.andExpect(status().isOk()).andExpect(jsonPath("$.content").isEmpty())
+					.andExpect(jsonPath("$.totalElements", is(3))).andExpect(jsonPath("$.last", is(true)));
+			mockMvc.perform(get(path).param("tag", "missing-" + suffix).param("page", "2"))
+					.andExpect(status().isOk()).andExpect(jsonPath("$.content").isEmpty())
+					.andExpect(jsonPath("$.totalPages", is(0))).andExpect(jsonPath("$.first", is(true)))
+					.andExpect(jsonPath("$.last", is(true)));
+		}
+		mockMvc.perform(get("/api/listings/by-owner/{ownerId}", profiles[0]).param("page", "1").param("size", "1"))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.totalElements", is(2)))
+				.andExpect(jsonPath("$.content[0].id", is((int) items[1])))
+				.andExpect(jsonPath("$.last", is(true)));
+	}
+
+	@Test
 	void profilesSupportCrudTagSearchAndSpecifiedErrors() throws Exception {
 		String suffix = UUID.randomUUID().toString().replace("-", "");
 		String email = "desk-" + suffix + "@example.test";
@@ -139,16 +194,16 @@ class CampusEquipmentLendingApiIntegrationTests {
 
 		mockMvc.perform(get("/api/profiles"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$[?(@.id == " + profileId + ")]" ).isNotEmpty());
+				.andExpect(jsonPath("$.content").isArray());
 		mockMvc.perform(get("/api/profiles/{id}", profileId))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.email", is(email)));
 		mockMvc.perform(get("/api/profiles/search").param("tag", tag.toUpperCase(Locale.ROOT)))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$[0].id", is((int) profileId)));
+				.andExpect(jsonPath("$.content[0].id", is((int) profileId)));
 		mockMvc.perform(get("/api/profiles/search").param("tag", "missing-" + suffix))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$").isEmpty());
+				.andExpect(jsonPath("$.content").isEmpty());
 
 		mockMvc.perform(put("/api/profiles/{id}", profileId)
 				.contentType(MediaType.APPLICATION_JSON)
@@ -204,19 +259,19 @@ class CampusEquipmentLendingApiIntegrationTests {
 
 		mockMvc.perform(get("/api/listings"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$[?(@.id == " + listingId + ")]" ).isNotEmpty());
+				.andExpect(jsonPath("$.content").isArray());
 		mockMvc.perform(get("/api/listings/{id}", listingId))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.ownerId", is((int) ownerId)));
 		mockMvc.perform(get("/api/listings/search").param("tag", tag.toUpperCase(Locale.ROOT)))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$[0].id", is((int) listingId)));
+				.andExpect(jsonPath("$.content[0].id", is((int) listingId)));
 		mockMvc.perform(get("/api/listings/search").param("tag", "missing-" + suffix))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$").isEmpty());
+				.andExpect(jsonPath("$.content").isEmpty());
 		mockMvc.perform(get("/api/listings/by-owner/{ownerId}", ownerId))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$[0].id", is((int) listingId)));
+				.andExpect(jsonPath("$.content[0].id", is((int) listingId)));
 		mockMvc.perform(get("/api/listings/by-owner/{ownerId}", Long.MAX_VALUE))
 				.andExpect(status().isNotFound());
 
@@ -232,7 +287,7 @@ class CampusEquipmentLendingApiIntegrationTests {
 				.andExpect(jsonPath("$.tag[1]", is("audio")));
 		mockMvc.perform(get("/api/listings/search").param("tag", "AUDIO"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$[?(@.id == " + listingId + ")]" ).isNotEmpty());
+				.andExpect(jsonPath("$.content[?(@.id == " + listingId + ")]" ).isNotEmpty());
 		mockMvc.perform(patch("/api/listings/{id}", listingId)
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"tag\":[]}"))

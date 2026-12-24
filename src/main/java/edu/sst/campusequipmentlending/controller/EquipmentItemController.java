@@ -2,6 +2,7 @@ package edu.sst.campusequipmentlending.controller;
 
 import edu.sst.campusequipmentlending.dto.EquipmentItemCreateRequest;
 import edu.sst.campusequipmentlending.dto.EquipmentItemPatchRequest;
+import edu.sst.campusequipmentlending.dto.EquipmentItemPageResponse;
 import edu.sst.campusequipmentlending.dto.EquipmentItemReplaceRequest;
 import edu.sst.campusequipmentlending.dto.EquipmentItemResponse;
 import edu.sst.campusequipmentlending.service.EquipmentItemService;
@@ -25,8 +26,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
-
 @RestController
 @RequestMapping("/api/listings")
 public class EquipmentItemController {
@@ -48,10 +47,10 @@ public class EquipmentItemController {
 	}
 
 	@GetMapping
-	public ResponseEntity<List<EquipmentItemResponse>> findAll(
+	public ResponseEntity<EquipmentItemPageResponse> findAll(
 			@RequestParam(name = "page", defaultValue = "0") @Min(0) int page,
 			@RequestParam(name = "size", defaultValue = "10") @Min(1) @Max(100) int size) {
-		return ResponseEntity.ok(itemService.findAll());
+		return ResponseEntity.ok(itemService.findAll(page, size));
 	}
 
 	@GetMapping("/{id}")
@@ -72,18 +71,18 @@ public class EquipmentItemController {
 	}
 
 	@GetMapping("/search")
-	public ResponseEntity<List<EquipmentItemResponse>> searchByTag(
+	public ResponseEntity<EquipmentItemPageResponse> searchByTag(
 			@RequestParam @NotBlank @Size(max = 40) String tag,
 			@RequestParam(name = "page", defaultValue = "0") @Min(0) int page,
 			@RequestParam(name = "size", defaultValue = "10") @Min(1) @Max(100) int size) {
-		return ResponseEntity.ok(itemService.searchByTag(tag));
+		return ResponseEntity.ok(itemService.searchByTag(tag, page, size));
 	}
 
 	@GetMapping("/by-owner/{ownerId}")
-	public ResponseEntity<List<EquipmentItemResponse>> findByOwnerId(
+	public ResponseEntity<EquipmentItemPageResponse> findByOwnerId(
 			@PathVariable @Positive Long ownerId,
 			@RequestParam(name = "page", defaultValue = "0") @Min(0) int page,
 			@RequestParam(name = "size", defaultValue = "10") @Min(1) @Max(100) int size) {
-		return ResponseEntity.ok(itemService.findByOwnerId(ownerId));
+		return ResponseEntity.ok(itemService.findByOwnerId(ownerId, page, size));
 	}
 }

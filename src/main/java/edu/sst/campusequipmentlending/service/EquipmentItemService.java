@@ -2,6 +2,7 @@ package edu.sst.campusequipmentlending.service;
 
 import edu.sst.campusequipmentlending.dto.EquipmentItemCreateRequest;
 import edu.sst.campusequipmentlending.dto.EquipmentItemPatchRequest;
+import edu.sst.campusequipmentlending.dto.EquipmentItemPageResponse;
 import edu.sst.campusequipmentlending.dto.EquipmentItemReplaceRequest;
 import edu.sst.campusequipmentlending.dto.EquipmentItemResponse;
 import edu.sst.campusequipmentlending.entity.EquipmentItem;
@@ -10,6 +11,7 @@ import edu.sst.campusequipmentlending.exception.InvalidRequestException;
 import edu.sst.campusequipmentlending.exception.ResourceNotFoundException;
 import edu.sst.campusequipmentlending.repository.EquipmentItemRepository;
 import edu.sst.campusequipmentlending.repository.LendingDeskProfileRepository;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,8 +41,8 @@ public class EquipmentItemService {
 	}
 
 	@Transactional(readOnly = true)
-	public List<EquipmentItemResponse> findAll() {
-		return itemRepository.findAll().stream().map(this::toResponse).toList();
+	public EquipmentItemPageResponse findAll(int page, int size) {
+		return toPageResponse(DatabasePages.fetch(page, size, itemRepository::count, itemRepository::findAll));
 	}
 
 	@Transactional(readOnly = true)
@@ -80,14 +82,22 @@ public class EquipmentItemService {
 	}
 
 	@Transactional(readOnly = true)
-	public List<EquipmentItemResponse> searchByTag(String tag) {
-		return itemRepository.findDistinctByTag(tag).stream().map(this::toResponse).toList();
+	public EquipmentItemPageResponse searchByTag(String tag, int page, int size) {
+		return toPageResponse(DatabasePages.fetch(page, size, () -> itemRepository.countDistinctByTag(tag),
+				pageable -> itemRepository.findDistinctByTag(tag, pageable)));
 	}
 
 	@Transactional(readOnly = true)
-	public List<EquipmentItemResponse> findByOwnerId(Long ownerId) {
+	public EquipmentItemPageResponse findByOwnerId(Long ownerId, int page, int size) {
 		getProfile(ownerId);
-		return itemRepository.findByOwner_Id(ownerId).stream().map(this::toResponse).toList();
+		return toPageResponse(DatabasePages.fetch(page, size, () -> itemRepository.countByOwner_Id(ownerId),
+				pageable -> itemRepository.findByOwner_Id(ownerId, pageable)));
+	}
+
+	private EquipmentItemPageResponse toPageResponse(Page<EquipmentItem> page) {
+		return new EquipmentItemPageResponse(page.getContent().stream().map(this::toResponse).toList(),
+				page.getNumber(), page.getSize(), page.getTotalElements(), page.getTotalPages(),
+				page.isFirst(), (long) page.getNumber() + 1 >= page.getTotalPages());
 	}
 
 	private EquipmentItem getItem(Long id) {
