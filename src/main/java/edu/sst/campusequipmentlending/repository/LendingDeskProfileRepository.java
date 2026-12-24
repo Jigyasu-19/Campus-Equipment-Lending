@@ -12,6 +12,6 @@ public interface LendingDeskProfileRepository extends JpaRepository<LendingDeskP
 
 	Optional<LendingDeskProfile> findByEmailIgnoreCase(String email);
 
-	@Query("select distinct profile from LendingDeskProfile profile where lower(profile.tag) = lower(:tag)")
+	@Query("select distinct profile from LendingDeskProfile profile join profile.tag tag where lower(tag) = lower(:tag)")
 	List<LendingDeskProfile> findDistinctByTag(@Param("tag") String tag);
 }

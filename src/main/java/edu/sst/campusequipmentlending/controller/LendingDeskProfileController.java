@@ -5,6 +5,7 @@ import edu.sst.campusequipmentlending.dto.LendingDeskProfilePatchRequest;
 import edu.sst.campusequipmentlending.dto.LendingDeskProfileReplaceRequest;
 import edu.sst.campusequipmentlending.dto.LendingDeskProfileResponse;
 import edu.sst.campusequipmentlending.service.LendingDeskProfileService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,7 +32,7 @@ public class LendingDeskProfileController {
 
 	@PostMapping
 	public ResponseEntity<LendingDeskProfileResponse> create(
-			@RequestBody LendingDeskProfileCreateRequest request) {
+			@Valid @RequestBody LendingDeskProfileCreateRequest request) {
 		return ResponseEntity.status(HttpStatus.CREATED).body(profileService.create(request));
 	}
 
@@ -47,13 +48,13 @@ public class LendingDeskProfileController {
 
 	@PutMapping("/{id}")
 	public ResponseEntity<LendingDeskProfileResponse> replace(
-			@PathVariable Long id, @RequestBody LendingDeskProfileReplaceRequest request) {
+			@PathVariable Long id, @Valid @RequestBody LendingDeskProfileReplaceRequest request) {
 		return ResponseEntity.ok(profileService.replace(id, request));
 	}
 
 	@PatchMapping("/{id}")
 	public ResponseEntity<LendingDeskProfileResponse> patch(
-			@PathVariable Long id, @RequestBody LendingDeskProfilePatchRequest request) {
+			@PathVariable Long id, @Valid @RequestBody LendingDeskProfilePatchRequest request) {
 		return ResponseEntity.ok(profileService.patch(id, request));
 	}
 

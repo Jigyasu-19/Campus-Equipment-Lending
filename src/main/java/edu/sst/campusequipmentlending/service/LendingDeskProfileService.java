@@ -120,6 +120,6 @@ public class LendingDeskProfileService {
 
 	private LendingDeskProfileResponse toResponse(LendingDeskProfile profile) {
 		return new LendingDeskProfileResponse(
-				profile.getId(), profile.getName(), profile.getEmail(), profile.getDescription(), profile.getTag());
+				profile.getId(), profile.getName(), profile.getEmail(), profile.getDescription(), List.copyOf(profile.getTag()));
 	}
 }

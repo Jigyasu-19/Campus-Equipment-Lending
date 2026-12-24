@@ -9,7 +9,7 @@ import java.util.List;
 
 public interface EquipmentItemRepository extends JpaRepository<EquipmentItem, Long> {
 
-	@Query("select distinct item from EquipmentItem item where lower(item.tag) = lower(:tag)")
+	@Query("select distinct item from EquipmentItem item join item.tag tag where lower(tag) = lower(:tag)")
 	List<EquipmentItem> findDistinctByTag(@Param("tag") String tag);
 
 	List<EquipmentItem> findByOwner_Id(Long ownerId);

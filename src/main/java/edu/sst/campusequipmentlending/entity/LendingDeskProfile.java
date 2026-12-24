@@ -1,11 +1,15 @@
 package edu.sst.campusequipmentlending.entity;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 
 import java.util.ArrayList;
@@ -25,9 +29,14 @@ public class LendingDeskProfile {
 	@Column(nullable = false, unique = true)
 	private String email;
 
+	@Column(length = 1000)
 	private String description;
 
-	private String tag;
+	@ElementCollection
+	@CollectionTable(name = "lending_desk_profile_tags", joinColumns = @JoinColumn(name = "profile_id"))
+	@OrderColumn(name = "tag_order")
+	@Column(name = "tag", nullable = false)
+	private List<String> tag = new ArrayList<>();
 
 	@OneToMany(mappedBy = "owner")
 	private List<EquipmentItem> listings = new ArrayList<>();
@@ -67,12 +76,13 @@ public class LendingDeskProfile {
 		this.description = description;
 	}
 
-	public String getTag() {
+	public List<String> getTag() {
 		return tag;
 	}
 
-	public void setTag(String tag) {
-		this.tag = tag;
+	public void setTag(List<String> tag) {
+		this.tag.clear();
+		this.tag.addAll(tag);
 	}
 
 	public List<EquipmentItem> getListings() {

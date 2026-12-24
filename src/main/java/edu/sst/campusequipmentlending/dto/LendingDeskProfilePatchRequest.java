@@ -1,13 +1,25 @@
 package edu.sst.campusequipmentlending.dto;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.Nulls;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
+import java.util.List;
 
 public class LendingDeskProfilePatchRequest {
 
+	@Size(min = 2, max = 100)
 	private String name;
+	@Email @Pattern(regexp = "[^\\s@]+@[^\\s@]+") @Size(min = 1, max = 254)
 	private String email;
+	@Size(min = 5, max = 1000)
 	private String description;
-	private String tag;
+	@Size(max = 10)
+	private List<@NotBlank @Size(max = 40) String> tag;
 	private boolean nameSupplied;
 	private boolean emailSupplied;
 	private boolean descriptionSupplied;
@@ -20,8 +32,9 @@ public class LendingDeskProfilePatchRequest {
 		return name;
 	}
 
+	@JsonSetter(nulls = Nulls.FAIL)
 	public void setName(String name) {
-		this.name = name;
+		this.name = RequestValues.trim(name);
 		this.nameSupplied = true;
 	}
 
@@ -29,8 +42,9 @@ public class LendingDeskProfilePatchRequest {
 		return email;
 	}
 
+	@JsonSetter(nulls = Nulls.FAIL)
 	public void setEmail(String email) {
-		this.email = email;
+		this.email = RequestValues.trim(email);
 		this.emailSupplied = true;
 	}
 
@@ -38,17 +52,19 @@ public class LendingDeskProfilePatchRequest {
 		return description;
 	}
 
+	@JsonSetter(nulls = Nulls.FAIL)
 	public void setDescription(String description) {
-		this.description = description;
+		this.description = RequestValues.trim(description);
 		this.descriptionSupplied = true;
 	}
 
-	public String getTag() {
+	public List<String> getTag() {
 		return tag;
 	}
 
-	public void setTag(String tag) {
-		this.tag = tag;
+	@JsonSetter(nulls = Nulls.FAIL, contentNulls = Nulls.FAIL)
+	public void setTag(List<String> tag) {
+		this.tag = RequestValues.trimTags(tag);
 		this.tagSupplied = true;
 	}
 

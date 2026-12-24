@@ -16,7 +16,6 @@ import java.util.regex.Pattern;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 
 import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -34,6 +33,67 @@ class CampusEquipmentLendingApiIntegrationTests {
 
 	@Autowired
 	private EntityManager entityManager;
+
+	@Test
+	void validatesRequestFieldsBeforeChangingStoredData() throws Exception {
+		String suffix = UUID.randomUUID().toString().replace("-", "");
+		String email = "validation-" + suffix + "@example.test";
+		String body = profileJson("  Media Lab  ", email, "  Camera equipment  ", "  media  ");
+		String created = mockMvc.perform(post("/api/profiles")
+				.contentType(MediaType.APPLICATION_JSON).content(body))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.name", is("Media Lab")))
+				.andExpect(jsonPath("$.tag[0]", is("media")))
+				.andReturn().getResponse().getContentAsString();
+		long id = idFrom(created);
+
+		String[] invalidPatches = {
+				"{\"name\":\" x \"}",
+				"{\"description\":\" 1234 \"}",
+				"{\"email\":\"not-an-email\"}",
+				"{\"tag\":null}",
+				"{\"tag\":[\"  \"]}",
+				"{\"tag\":[\"" + "x".repeat(41) + "\"]}",
+				"{\"tag\":[" + "\"tag\",".repeat(10) + "\"tag\"]}",
+				"{\"name\":\"Changed name\",\"email\":null}"
+		};
+		for (String patchBody : invalidPatches) {
+			mockMvc.perform(patch("/api/profiles/{id}", id)
+					.contentType(MediaType.APPLICATION_JSON).content(patchBody))
+					.andExpect(status().isBadRequest());
+		}
+		mockMvc.perform(put("/api/profiles/{id}", id)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(profileJson("Replacement", "invalid", "Valid description", "media")))
+				.andExpect(status().isBadRequest());
+		mockMvc.perform(get("/api/profiles/{id}", id))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.name", is("Media Lab")))
+				.andExpect(jsonPath("$.email", is(email)));
+		mockMvc.perform(patch("/api/profiles/{id}", id)
+				.contentType(MediaType.APPLICATION_JSON).content("{\"tag\":[\" media \",\" Camera \"]}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.tag[1]", is("Camera")));
+		mockMvc.perform(get("/api/profiles/search").param("tag", "CAMERA"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[?(@.id == " + id + ")]" ).isNotEmpty());
+		mockMvc.perform(post("/api/listings")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(listingJson("Camera", "Valid description", "camera", 0)))
+				.andExpect(status().isBadRequest());
+		mockMvc.perform(post("/api/listings")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"name\":\"Camera\",\"description\":\"Valid description\",\"tag\":[],\"ownerId\":" + id + ".5}"))
+				.andExpect(status().isBadRequest());
+		mockMvc.perform(post("/api/profiles")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(profileJson("Boundary Desk", "boundary-" + suffix + "@example.test", "x".repeat(1000), "media")))
+				.andExpect(status().isCreated());
+		mockMvc.perform(post("/api/listings")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(listingJson("Camera", "x".repeat(1000), "camera", id)))
+				.andExpect(status().isCreated());
+	}
 
 	@Test
 	void profilesSupportCrudTagSearchAndSpecifiedErrors() throws Exception {
@@ -71,19 +131,25 @@ class CampusEquipmentLendingApiIntegrationTests {
 			.andExpect(jsonPath("$.description", is("Updated equipment")));
 		mockMvc.perform(patch("/api/profiles/{id}", profileId)
 				.contentType(MediaType.APPLICATION_JSON)
-				.content("{\"tag\":null}"))
+				.content("{\"tag\":[]}"))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.name", is("Updated Media Lab " + suffix)))
 			.andExpect(jsonPath("$.description", is("Updated equipment")))
-			.andExpect(jsonPath("$.tag").value(nullValue()));
+			.andExpect(jsonPath("$.tag").isEmpty());
+		mockMvc.perform(patch("/api/profiles/{id}", profileId)
+				.contentType(MediaType.APPLICATION_JSON).content("{\"description\":null}"))
+				.andExpect(status().isBadRequest());
+		mockMvc.perform(patch("/api/profiles/{id}", profileId)
+				.contentType(MediaType.APPLICATION_JSON).content("{}"))
+				.andExpect(status().isOk());
 
 		mockMvc.perform(post("/api/profiles")
 				.contentType(MediaType.APPLICATION_JSON)
-				.content(profileJson("Duplicate " + suffix, email.toUpperCase(Locale.ROOT), "desc", tag)))
+				.content(profileJson("Duplicate " + suffix, email.toUpperCase(Locale.ROOT), "Description", tag)))
 			.andExpect(status().isConflict());
 		mockMvc.perform(post("/api/profiles")
 				.contentType(MediaType.APPLICATION_JSON)
-				.content(profileJson("   ", "invalid-" + suffix + "@example.test", "desc", tag)))
+				.content(profileJson("   ", "invalid-" + suffix + "@example.test", "Description", tag)))
 			.andExpect(status().isBadRequest());
 		mockMvc.perform(get("/api/profiles/{id}", Long.MAX_VALUE))
 				.andExpect(status().isNotFound());
@@ -134,20 +200,30 @@ class CampusEquipmentLendingApiIntegrationTests {
 			.andExpect(jsonPath("$.id", is((int) listingId)))
 			.andExpect(jsonPath("$.description", is("Updated kit")));
 		mockMvc.perform(patch("/api/listings/{id}", listingId)
+				.contentType(MediaType.APPLICATION_JSON).content("{\"tag\":[\"camera\",\"audio\"]}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.tag[1]", is("audio")));
+		mockMvc.perform(get("/api/listings/search").param("tag", "AUDIO"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[?(@.id == " + listingId + ")]" ).isNotEmpty());
+		mockMvc.perform(patch("/api/listings/{id}", listingId)
 				.contentType(MediaType.APPLICATION_JSON)
-				.content("{\"description\":null}"))
+				.content("{\"tag\":[]}"))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.name", is("Updated Camera " + suffix)))
-			.andExpect(jsonPath("$.tag", is(tag)))
-			.andExpect(jsonPath("$.description").value(nullValue()));
+			.andExpect(jsonPath("$.tag").isEmpty())
+			.andExpect(jsonPath("$.description", is("Updated kit")));
+		mockMvc.perform(patch("/api/listings/{id}", listingId)
+				.contentType(MediaType.APPLICATION_JSON).content("{\"ownerId\":null}"))
+				.andExpect(status().isBadRequest());
 
 		mockMvc.perform(post("/api/listings")
 				.contentType(MediaType.APPLICATION_JSON)
-				.content(listingJson("Invalid owner", "desc", tag, Long.MAX_VALUE)))
+				.content(listingJson("Invalid owner", "Description", tag, Long.MAX_VALUE)))
 			.andExpect(status().isNotFound());
 		mockMvc.perform(post("/api/listings")
 				.contentType(MediaType.APPLICATION_JSON)
-				.content(listingJson("   ", "desc", tag, ownerId)))
+				.content(listingJson("   ", "Description", tag, ownerId)))
 			.andExpect(status().isBadRequest());
 		mockMvc.perform(get("/api/listings/{id}", Long.MAX_VALUE))
 				.andExpect(status().isNotFound());
@@ -155,12 +231,12 @@ class CampusEquipmentLendingApiIntegrationTests {
 
 	private String profileJson(String name, String email, String description, String tag) throws Exception {
 		return "{\"name\":\"" + name + "\",\"email\":\"" + email + "\",\"description\":\""
-				+ description + "\",\"tag\":\"" + tag + "\"}";
+				+ description + "\",\"tag\":[\"" + tag + "\"]}";
 	}
 
 	private String listingJson(String name, String description, String tag, long ownerId) throws Exception {
-		return "{\"name\":\"" + name + "\",\"description\":\"" + description + "\",\"tag\":\""
-				+ tag + "\",\"ownerId\":" + ownerId + "}";
+		return "{\"name\":\"" + name + "\",\"description\":\"" + description + "\",\"tag\":[\""
+				+ tag + "\"],\"ownerId\":" + ownerId + "}";
 	}
 
 	private long idFrom(String response) {

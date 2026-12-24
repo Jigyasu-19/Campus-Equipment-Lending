@@ -5,6 +5,7 @@ import edu.sst.campusequipmentlending.dto.EquipmentItemPatchRequest;
 import edu.sst.campusequipmentlending.dto.EquipmentItemReplaceRequest;
 import edu.sst.campusequipmentlending.dto.EquipmentItemResponse;
 import edu.sst.campusequipmentlending.service.EquipmentItemService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,7 +31,7 @@ public class EquipmentItemController {
 	}
 
 	@PostMapping
-	public ResponseEntity<EquipmentItemResponse> create(@RequestBody EquipmentItemCreateRequest request) {
+	public ResponseEntity<EquipmentItemResponse> create(@Valid @RequestBody EquipmentItemCreateRequest request) {
 		return ResponseEntity.status(HttpStatus.CREATED).body(itemService.create(request));
 	}
 
@@ -46,13 +47,13 @@ public class EquipmentItemController {
 
 	@PutMapping("/{id}")
 	public ResponseEntity<EquipmentItemResponse> replace(
-			@PathVariable Long id, @RequestBody EquipmentItemReplaceRequest request) {
+			@PathVariable Long id, @Valid @RequestBody EquipmentItemReplaceRequest request) {
 		return ResponseEntity.ok(itemService.replace(id, request));
 	}
 
 	@PatchMapping("/{id}")
 	public ResponseEntity<EquipmentItemResponse> patch(
-			@PathVariable Long id, @RequestBody EquipmentItemPatchRequest request) {
+			@PathVariable Long id, @Valid @RequestBody EquipmentItemPatchRequest request) {
 		return ResponseEntity.ok(itemService.patch(id, request));
 	}
 

@@ -114,6 +114,6 @@ public class EquipmentItemService {
 
 	private EquipmentItemResponse toResponse(EquipmentItem item) {
 		return new EquipmentItemResponse(
-				item.getId(), item.getName(), item.getDescription(), item.getTag(), item.getOwner().getId());
+				item.getId(), item.getName(), item.getDescription(), List.copyOf(item.getTag()), item.getOwner().getId());
 	}
 }
