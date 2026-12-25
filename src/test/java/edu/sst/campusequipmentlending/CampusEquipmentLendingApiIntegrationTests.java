@@ -21,6 +21,7 @@ import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -40,6 +41,45 @@ class CampusEquipmentLendingApiIntegrationTests {
 
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
+
+	@Test
+	void returnsStructuredErrorsForInvalidRequestsAndFrameworkStatuses() throws Exception {
+		mockMvc.perform(post("/api/profiles").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"name\":\"x\",\"email\":\"invalid\",\"description\":\"tiny\",\"tag\":[]}"))
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.status", is(400)))
+				.andExpect(jsonPath("$.path", is("/api/profiles")))
+				.andExpect(jsonPath("$.errors.name").exists()).andExpect(jsonPath("$.errors.email").exists())
+				.andExpect(jsonPath("$.errors.description").exists());
+		mockMvc.perform(put("/api/profiles/1").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"name\":\"x\",\"email\":\"invalid\",\"description\":\"tiny\",\"tag\":[]}"))
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.name").exists());
+		mockMvc.perform(get("/api/profiles").param("page", "-1"))
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.page").exists());
+		mockMvc.perform(get("/api/listings/0"))
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.id").exists());
+		mockMvc.perform(get("/api/listings/search"))
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.tag").exists());
+		mockMvc.perform(get("/api/listings").param("size", "wrong"))
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.size").exists());
+		mockMvc.perform(post("/api/profiles").contentType(MediaType.APPLICATION_JSON).content("{"))
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors").isEmpty());
+		mockMvc.perform(get("/api/profiles/" + Long.MAX_VALUE))
+				.andExpect(status().isNotFound()).andExpect(jsonPath("$.status", is(404)))
+				.andExpect(jsonPath("$.path", is("/api/profiles/" + Long.MAX_VALUE)));
+		mockMvc.perform(get("/api/listings/" + Long.MAX_VALUE))
+				.andExpect(status().isNotFound()).andExpect(jsonPath("$.status", is(404)));
+		mockMvc.perform(delete("/api/profiles"))
+				.andExpect(status().isMethodNotAllowed()).andExpect(jsonPath("$.status", is(405)));
+		mockMvc.perform(post("/api/profiles").contentType(MediaType.TEXT_PLAIN).content("text"))
+				.andExpect(status().isUnsupportedMediaType()).andExpect(jsonPath("$.status", is(415)));
+		String email = "conflict-" + UUID.randomUUID() + "@example.test";
+		String profile = profileJson("Media Lab", email, "Camera equipment", "media");
+		mockMvc.perform(post("/api/profiles").contentType(MediaType.APPLICATION_JSON).content(profile))
+				.andExpect(status().isCreated());
+		mockMvc.perform(post("/api/profiles").contentType(MediaType.APPLICATION_JSON).content(profile))
+				.andExpect(status().isConflict()).andExpect(jsonPath("$.status", is(409)))
+				.andExpect(jsonPath("$.errors").isEmpty());
+	}
 
 	@Test
 	void databaseRejectsContactEmailsThatDifferOnlyByCase() throws Exception {
